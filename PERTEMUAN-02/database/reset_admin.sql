@@ -1,0 +1,1 @@
+UPDATE users SET password = '$2b$10$pA1V5rWIwgadXO6PybddI.PJM0Nuw4GfLuMhAKDNMq5GcRRRmTOKq' WHERE username = 'admin';

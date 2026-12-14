@@ -1,4 +1,5 @@
-# Pertemuan 2 - Akun Warga
+Catatan: server.js dan config/database.js adalah versi Express lama.
+Versi terbaru memakai Hono di src/index.js dan dideploy ke Cloudflare Workers.# Pertemuan 2 - Akun Warga
 
 Tambahan dari pertemuan 1:
 - routes/auth.js        : fungsi register

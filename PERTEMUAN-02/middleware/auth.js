@@ -1,20 +1,21 @@
-// Cek apakah user sudah login (admin atau warga)
-function requireLogin(req, res, next) {
-    if (!req.session.user) {
-        return res.status(401).json({ message: 'Silakan login terlebih dahulu' });
-    }
-    next();
-}
+import { getCookie } from 'hono/cookie';
+import { verify } from 'hono/jwt';
 
-// Cek apakah user adalah admin desa
-function requireAdmin(req, res, next) {
-    if (!req.session.user) {
-        return res.status(401).json({ message: 'Silakan login terlebih dahulu' });
-    }
-    if (req.session.user.role !== 'admin') {
-        return res.status(403).json({ message: 'Akses khusus admin' });
-    }
-    next(); // lolos, lanjut ke halaman tujuan
-}
+export const requireLogin = async (c, next) => {
+  const token = getCookie(c, 'token');
+  if (!token) return c.json({ message: 'Silakan login terlebih dahulu' }, 401);
+  try {
+    const payload = await verify(token, c.env.JWT_SECRET, 'HS256');
+    c.set('user', payload);
+  } catch {
+    return c.json({ message: 'Sesi tidak valid, silakan login ulang' }, 401);
+  }
+  await next();
+};
 
-module.exports = { requireLogin, requireAdmin };
+export const requireAdmin = async (c, next) => {
+  if (c.get('user')?.role !== 'admin') {
+    return c.json({ message: 'Hanya admin yang boleh mengakses' }, 403);
+  }
+  await next();
+};

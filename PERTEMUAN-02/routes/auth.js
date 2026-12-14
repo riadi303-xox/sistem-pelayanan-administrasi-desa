@@ -1,77 +1,87 @@
-const express = require('express');
-const bcrypt = require('bcryptjs');
-const db = require('../config/database');
+import { Hono } from 'hono';
+import { sign } from 'hono/jwt';
+import { setCookie, deleteCookie } from 'hono/cookie';
+import bcrypt from 'bcryptjs';
+import { requireLogin } from '../middleware/auth.js';
 
-const router = express.Router();
+const router = new Hono();
 
-// REGISTER akun warga
-// Syarat: NIK harus sudah ada di data penduduk (diinput admin desa)
-router.post('/register', async (req, res) => {
-    const { nik, username, password } = req.body;
+// REGISTER akun warga (NIK harus sudah ada di data penduduk)
+router.post('/register', async (c) => {
+  const { nik, username, password } = await c.req.json();
 
-    if (!nik || !username || !password) {
-        return res.status(400).json({ message: 'NIK, username, dan password wajib diisi' });
-    }
-    if (password.length < 6) {
-        return res.status(400).json({ message: 'Password minimal 6 karakter' });
-    }
+  if (!nik || !username || !password) {
+    return c.json({ message: 'NIK, username, dan password wajib diisi' }, 400);
+  }
+  if (password.length < 6) {
+    return c.json({ message: 'Password minimal 6 karakter' }, 400);
+  }
 
-    // 1. Cek NIK ada di data penduduk
-    const [penduduk] = await db.query('SELECT * FROM penduduk WHERE nik = ?', [nik]);
-    if (penduduk.length === 0) {
-        return res.status(404).json({ message: 'NIK tidak terdaftar di data penduduk desa' });
-    }
+  const penduduk = await c.env.DB.prepare('SELECT * FROM penduduk WHERE nik = ?').bind(nik).first();
+  if (!penduduk) return c.json({ message: 'NIK tidak terdaftar di data penduduk desa' }, 404);
 
-    // 2. Cek NIK belum punya akun
-    const [sudahAda] = await db.query('SELECT id FROM users WHERE penduduk_id = ?', [penduduk[0].id]);
-    if (sudahAda.length > 0) {
-        return res.status(400).json({ message: 'NIK ini sudah memiliki akun' });
-    }
+  const sudahAda = await c.env.DB.prepare('SELECT id FROM users WHERE penduduk_id = ?').bind(penduduk.id).first();
+  if (sudahAda) return c.json({ message: 'NIK ini sudah memiliki akun' }, 400);
 
-    // 3. Cek username belum dipakai
-    const [dipakai] = await db.query('SELECT id FROM users WHERE username = ?', [username]);
-    if (dipakai.length > 0) {
-        return res.status(400).json({ message: 'Username sudah dipakai' });
-    }
+  const dipakai = await c.env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(username).first();
+  if (dipakai) return c.json({ message: 'Username sudah dipakai' }, 400);
 
-    // 4. Simpan akun (password di-hash dulu)
-    const hash = await bcrypt.hash(password, 10);
-    await db.query(
-        'INSERT INTO users (nama, username, password, role, penduduk_id) VALUES (?, ?, ?, ?, ?)',
-        [penduduk[0].nama, username, hash, 'warga', penduduk[0].id]
-    );
-    res.json({ message: 'Pendaftaran berhasil, silakan login' });
+  const hash = await bcrypt.hash(password, 10);
+  await c.env.DB
+    .prepare("INSERT INTO users (nama, username, password, role, penduduk_id) VALUES (?, ?, ?, 'warga', ?)")
+    .bind(penduduk.nama, username, hash, penduduk.id)
+    .run();
+
+  return c.json({ message: 'Akun berhasil dibuat, silakan login' });
 });
 
 // LOGIN
-router.post('/login', async (req, res) => {
-    const { username, password } = req.body;
+router.post('/login', async (c) => {
+  const { username, password } = await c.req.json();
+  if (!username || !password) {
+    return c.json({ message: 'Username dan password wajib diisi' }, 400);
+  }
 
-    // 1. Cari user berdasarkan username
-    const [hasil] = await db.query('SELECT * FROM users WHERE username = ?', [username]);
-    const user = hasil[0];
+  const user = await c.env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(username).first();
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return c.json({ message: 'Username atau password salah' }, 401);
+  }
 
-    // 2. Cocokkan password (password di database disimpan dalam bentuk hash)
-    if (!user || !(await bcrypt.compare(password, user.password))) {
-        return res.status(401).json({ message: 'Username atau password salah' });
-    }
+  const maxAge = 60 * 60 * 8; // 8 jam
+  const token = await sign(
+    { id: user.id, role: user.role, exp: Math.floor(Date.now() / 1000) + maxAge },
+    c.env.JWT_SECRET
+  );
 
-    // 3. Simpan data user di session, artinya sudah login
-    req.session.user = { id: user.id, nama: user.nama, role: user.role, penduduk_id: user.penduduk_id };
-    res.json({ message: 'Login berhasil', user: req.session.user });
+  setCookie(c, 'token', token, {
+    httpOnly: true,
+    secure: new URL(c.req.url).protocol === 'https:',
+    sameSite: 'Lax',
+    path: '/',
+    maxAge,
+  });
+
+  return c.json({
+    message: 'Login berhasil',
+    user: { id: user.id, nama: user.nama, role: user.role },
+  });
+});
+
+// CEK SIAPA YANG SEDANG LOGIN
+router.get('/me', requireLogin, async (c) => {
+  const { id } = c.get('user');
+  const user = await c.env.DB
+    .prepare('SELECT id, nama, username, role, penduduk_id FROM users WHERE id = ?')
+    .bind(id)
+    .first();
+  if (!user) return c.json({ message: 'Belum login' }, 401);
+  return c.json({ user });
 });
 
 // LOGOUT
-router.post('/logout', (req, res) => {
-    req.session.destroy(() => res.json({ message: 'Logout berhasil' }));
+router.post('/logout', (c) => {
+  deleteCookie(c, 'token', { path: '/' });
+  return c.json({ message: 'Logout berhasil' });
 });
 
-// Cek siapa yang sedang login
-router.get('/me', (req, res) => {
-    if (!req.session.user) {
-        return res.status(401).json({ message: 'Belum login' });
-    }
-    res.json({ user: req.session.user });
-});
-
-module.exports = router;
+export default router;
