@@ -1,11 +1,27 @@
-Catatan: server.js dan config/database.js adalah versi Express lama.
-Versi terbaru memakai Hono di src/index.js dan dideploy ke Cloudflare Workers.# Pertemuan 2 - Akun Warga
+# Pertemuan 3 - Permohonan Surat dan Dashboard
 
-Tambahan dari pertemuan 1:
-- routes/auth.js        : fungsi register
-- middleware/auth.js    : requireLogin
-- public/register.html  : form daftar akun
-- public/warga.html + js/warga.js : halaman warga (sapaan)
+Lanjutan dari Pertemuan 2 (Hono + Cloudflare Workers + D1).
 
-Menjalankan: npm install, import SQL (sama seperti pertemuan 1), salin .env.example ke .env, npm run seed, npm run dev.
-Coba daftar dengan NIK 3202010101900001.
+Tambahan:
+- routes/surat.js        : ajukan surat (warga), lihat dan proses permohonan (admin)
+- routes/statistik.js    : data ringkasan untuk dashboard admin
+- database/schema_03.sql : tabel jenis_surat dan permohonan_surat
+- public/surat.html          : form dan riwayat permohonan warga
+- public/admin-surat.html    : kelola permohonan oleh admin
+- public/dashboard.html      : dashboard statistik admin
+
+Fitur: status permohonan (diproses, disetujui, ditolak) dan nomor surat otomatis saat disetujui.
+
+Link: https://pelayanan-desa-p3.desa-s7972.workers.dev
+
+Menjalankan di lokal:
+
+    npm install
+    npx wrangler d1 execute db_pelayanan_desa --local --file=./database/schema.sql
+    npx wrangler d1 execute db_pelayanan_desa --local --file=./database/schema_03.sql
+    buat file .dev.vars berisi JWT_SECRET=string_acak_anda
+    npm run dev
+
+Deploy:
+
+    npm run deploy
