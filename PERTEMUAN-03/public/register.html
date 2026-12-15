@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar - Pelayanan Desa</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="brand">Pelayanan Administrasi Desa</a>
+    </nav>
+
+    <div class="container">
+        <div class="card form-box">
+            <h2>Daftar Akun Warga</h2>
+            <p class="kecil">Gunakan NIK yang sudah terdaftar di data kependudukan desa.</p>
+            <form id="formDaftar">
+                <label>NIK (16 digit)</label>
+                <input name="nik" maxlength="16" required>
+
+                <label>Username</label>
+                <input name="username" required>
+
+                <label>Password (min. 6 karakter)</label>
+                <input name="password" type="password" required>
+
+                <label>Ulangi Password</label>
+                <input name="ulang" type="password" required>
+
+                <button class="btn btn-full" type="submit">Daftar</button>
+                <div id="pesan" class="pesan"></div>
+            </form>
+            <p class="kecil">Sudah punya akun? <a href="/login.html">Masuk</a></p>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script>
+        document.getElementById('formDaftar').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const f = e.target;
+
+            // Cek password sama dulu sebelum dikirim ke server
+            if (f.password.value !== f.ulang.value) {
+                return tampilPesan('pesan', 'Password tidak sama');
+            }
+
+            try {
+                const hasil = await api('/api/auth/register', 'POST', {
+                    nik: f.nik.value.trim(),
+                    username: f.username.value.trim(),
+                    password: f.password.value
+                });
+                tampilPesan('pesan', hasil.message, 'sukses');
+                setTimeout(() => (location.href = '/login.html'), 1500);
+            } catch (err) {
+                tampilPesan('pesan', err.message);
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Admin - Pelayanan Desa</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/admin.html" class="brand">Admin Pelayanan Desa</a>
+        <div class="menu">
+            <span id="namaUser"></span>
+            <button class="btn btn-putih btn-kecil" onclick="logout()">Keluar</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Data penduduk -->
+        <section id="panelPenduduk" class="panel aktif">
+            <div class="toolbar">
+                <input id="cariPenduduk" placeholder="Cari nama atau NIK...">
+                <button class="btn" onclick="bukaFormPenduduk()">+ Tambah Penduduk</button>
+            </div>
+            <div class="tabel-wrap">
+                <table>
+                    <thead>
+                        <tr><th>NIK</th><th>Nama</th><th>L/P</th><th>Tgl. Lahir</th><th>Alamat</th><th>Pekerjaan</th><th>Aksi</th></tr>
+                    </thead>
+                    <tbody id="tabelPenduduk"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal form penduduk -->
+    <div class="modal" id="modalPenduduk">
+        <div class="card">
+            <h3 id="judulModalPenduduk">Tambah Penduduk</h3>
+            <form id="formPenduduk">
+                <input type="hidden" name="rec_id">
+                <div class="form-grid">
+                    <div><label>NIK</label><input name="nik" maxlength="16" pattern="\d{16}" required></div>
+                    <div><label>No. KK</label><input name="no_kk" maxlength="16" pattern="\d{16}" required></div>
+                    <div><label>Nama Lengkap</label><input name="nama" required></div>
+                    <div><label>Tempat Lahir</label><input name="tempat_lahir" required></div>
+                    <div><label>Tanggal Lahir</label><input name="tanggal_lahir" type="date" required></div>
+                    <div><label>Jenis Kelamin</label>
+                        <select name="jenis_kelamin" required>
+                            <option value="L">Laki-laki</option>
+                            <option value="P">Perempuan</option>
+                        </select>
+                    </div>
+                    <div><label>Agama</label>
+                        <select name="agama" required>
+                            <option>Islam</option><option>Kristen</option><option>Katolik</option>
+                            <option>Hindu</option><option>Buddha</option><option>Konghucu</option>
+                        </select>
+                    </div>
+                    <div><label>Status Perkawinan</label>
+                        <select name="status_perkawinan" required>
+                            <option>Belum Kawin</option><option>Kawin</option>
+                            <option>Cerai Hidup</option><option>Cerai Mati</option>
+                        </select>
+                    </div>
+                    <div><label>Pekerjaan</label><input name="pekerjaan" required></div>
+                    <div><label>Alamat</label><input name="alamat" required></div>
+                    <div><label>RT</label><input name="rt" maxlength="3" required></div>
+                    <div><label>RW</label><input name="rw" maxlength="3" required></div>
+                </div>
+                <div id="pesanPenduduk" class="pesan"></div>
+                <div class="modal-aksi">
+                    <button type="button" class="btn btn-abu" onclick="tutupModal('modalPenduduk')">Batal</button>
+                    <button type="submit" class="btn">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+    <script src="/js/admin.js"></script>
+</body>
+</html>
