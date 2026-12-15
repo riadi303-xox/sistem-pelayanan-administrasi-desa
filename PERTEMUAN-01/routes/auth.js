@@ -1,38 +1,58 @@
-const express = require('express');
-const bcrypt = require('bcryptjs');
-const db = require('../config/database');
+import { Hono } from 'hono';
+import { sign } from 'hono/jwt';
+import { setCookie, deleteCookie } from 'hono/cookie';
+import bcrypt from 'bcryptjs';
+import { requireLogin } from '../middleware/auth.js';
 
-const router = express.Router();
+const router = new Hono();
 
 // LOGIN
-router.post('/login', async (req, res) => {
-    const { username, password } = req.body;
+router.post('/login', async (c) => {
+  const { username, password } = await c.req.json();
+  if (!username || !password) {
+    return c.json({ message: 'Username dan password wajib diisi' }, 400);
+  }
 
-    // 1. Cari user berdasarkan username
-    const [hasil] = await db.query('SELECT * FROM users WHERE username = ?', [username]);
-    const user = hasil[0];
+  const user = await c.env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(username).first();
+  if (!user || !(await bcrypt.compare(password, user.password))) {
+    return c.json({ message: 'Username atau password salah' }, 401);
+  }
 
-    // 2. Cocokkan password (password di database disimpan dalam bentuk hash)
-    if (!user || !(await bcrypt.compare(password, user.password))) {
-        return res.status(401).json({ message: 'Username atau password salah' });
-    }
+  const maxAge = 60 * 60 * 8; // 8 jam
+  const token = await sign(
+    { id: user.id, role: user.role, exp: Math.floor(Date.now() / 1000) + maxAge },
+    c.env.JWT_SECRET
+  );
 
-    // 3. Simpan data user di session, artinya sudah login
-    req.session.user = { id: user.id, nama: user.nama, role: user.role };
-    res.json({ message: 'Login berhasil', user: req.session.user });
+  setCookie(c, 'token', token, {
+    httpOnly: true,
+    secure: new URL(c.req.url).protocol === 'https:',
+    sameSite: 'Lax',
+    path: '/',
+    maxAge,
+  });
+
+  return c.json({
+    message: 'Login berhasil',
+    user: { id: user.id, nama: user.nama, role: user.role },
+  });
+});
+
+// CEK SIAPA YANG SEDANG LOGIN
+router.get('/me', requireLogin, async (c) => {
+  const { id } = c.get('user');
+  const user = await c.env.DB
+    .prepare('SELECT id, nama, username, role FROM users WHERE id = ?')
+    .bind(id)
+    .first();
+  if (!user) return c.json({ message: 'Belum login' }, 401);
+  return c.json({ user });
 });
 
 // LOGOUT
-router.post('/logout', (req, res) => {
-    req.session.destroy(() => res.json({ message: 'Logout berhasil' }));
+router.post('/logout', (c) => {
+  deleteCookie(c, 'token', { path: '/' });
+  return c.json({ message: 'Logout berhasil' });
 });
 
-// Cek siapa yang sedang login
-router.get('/me', (req, res) => {
-    if (!req.session.user) {
-        return res.status(401).json({ message: 'Belum login' });
-    }
-    res.json({ user: req.session.user });
-});
-
-module.exports = router;
+export default router;

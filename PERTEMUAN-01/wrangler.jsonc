@@ -1,0 +1,13 @@
+{
+  "name": "pelayanan-desa-p1",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "db_pelayanan_desa",
+      "database_id": "b0e05a75-9741-4ddb-bc19-1e71ce0af92a"
+    }
+  ]
+}

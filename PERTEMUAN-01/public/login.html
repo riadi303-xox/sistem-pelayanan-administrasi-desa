@@ -24,6 +24,7 @@
                 <button class="btn btn-full" type="submit">Masuk</button>
                 <div id="pesan" class="pesan"></div>
             </form>
+            <p class="kecil">Belum punya akun? <a href="/register.html">Daftar di sini</a></p>
         </div>
     </div>
 
@@ -36,7 +37,7 @@
                     username: e.target.username.value.trim(),
                     password: e.target.password.value
                 });
-                location.href = user.role === 'admin' ? '/admin.html' : '/admin.html';
+                location.href = user.role === 'admin' ? '/admin.html' : '/warga.html';
             } catch (err) {
                 tampilPesan('pesan', err.message);
             }
